@@ -184,12 +184,12 @@ function renderHome() {
     <div>
       <span class="tag">${R.label}${mine.number ? " #" + String(mine.number).padStart(2, "0") : ""}</span>
       <strong>${mine.role === "driver" ? esc(mine.car) : "@" + esc(ME.account.roblox)}</strong>
-      <small class="muted">${R.note}</small>
+      <small class="muted">${mine.role === "driver" ? (mine.team_name ? "Team " + esc(mine.team_name) : "Driving solo") : R.note}</small>
     </div>
     <button class="btn ghost sm" id="cancelReg">Cancel</button>`;
   $("#cancelReg").addEventListener("click", async () => {
     if (!confirm("Cancel your registration?")) return;
-    try { const r = await api("cancel"); ME.registration = null; ME.stats = r.stats; renderHome(); toast("Registration cancelled"); }
+    try { const r = await api("cancel"); ME.registration = null; ME.stats = r.stats; ME.teams = r.teams; renderHome(); toast("Registration cancelled"); }
     catch (err) { toast(err.message); }
   });
 }
@@ -201,7 +201,12 @@ function openRole(role) {
   const existing = ME.registration;
   if (existing && existing.role !== role &&
       !confirm(`You're registered as a ${ROLE[existing.role].label.toLowerCase()}. Switch to ${ROLE[role].label.toLowerCase()}?`)) return;
-  if (role === "driver") return driverForm(existing?.role === "driver" ? existing : null);
+  if (role === "driver") {
+    // get the latest teams so people see ones created a moment ago
+    api("teams").then((r) => { ME.teams = r.teams; }).catch(() => {})
+      .finally(() => driverForm(existing?.role === "driver" ? existing : null));
+    return;
+  }
   simpleForm(role);
 }
 
@@ -213,7 +218,7 @@ async function submitReg(btn, errEl, payload, done) {
   busy(btn, true, "Saving…");
   try {
     const r = await api("register", payload);
-    ME.registration = r.registration; ME.stats = r.stats;
+    ME.registration = r.registration; ME.stats = r.stats; ME.teams = r.teams;
     closeModal(); renderHome(); toast(done);
   } catch (err) { errEl.textContent = err.message; }
   busy(btn, false);
@@ -237,6 +242,8 @@ function simpleForm(role) {
 
 function driverForm(existing) {
   let photo = null;
+  const teams = ME.teams || [];
+  let teamMode = existing?.team_id && teams.some((t) => t.id === existing.team_id) ? "join" : "solo";
   const dropInner = () => photo || existing?.car_photo
     ? `<img src="${esc(photo || existing.car_photo)}" alt=""><span class="hint">Tap to change</span>`
     : `${icon("upload")}<span>Upload a picture or screenshot of your car</span>`;
@@ -251,9 +258,36 @@ function driverForm(existing) {
         <div class="drop" id="drop">${dropInner()}</div>
         <input type="file" id="carFile" accept="image/*" hidden>
       </label>
+      <div class="team-block">
+        <span class="team-title">Team</span>
+        <div class="seg" id="teamSeg">
+          <button type="button" data-mode="solo">${icon("user")}Drive solo</button>
+          <button type="button" data-mode="join" ${teams.length ? "" : "disabled"}>${icon("users")}Join a team</button>
+          <button type="button" data-mode="create">${icon("plus")}Create a team</button>
+        </div>
+        <div id="teamJoin" class="team-pane hidden">
+          ${teams.length ? `<div class="team-list">${teams.map((t) => `
+            <label class="team-opt"><input type="radio" name="teamId" value="${t.id}" ${existing?.team_id === t.id ? "checked" : ""}>
+              <span class="team-name">${esc(t.name)}</span><span class="muted">${t.members} driver${t.members === 1 ? "" : "s"}</span></label>`).join("")}</div>`
+            : `<p class="muted">No teams yet. Create one.</p>`}
+        </div>
+        <div id="teamCreate" class="team-pane hidden">
+          <input id="teamName" maxlength="30" placeholder="Team name">
+        </div>
+      </div>
       <p class="error" id="roleError"></p>
       <button class="btn primary" type="submit">${existing ? "Update registration" : "Register car"}</button>
     </form>`);
+  const setMode = (m) => {
+    teamMode = m;
+    $$("#teamSeg button").forEach((b) => b.classList.toggle("active", b.dataset.mode === m));
+    $("#teamJoin").classList.toggle("hidden", m !== "join");
+    $("#teamCreate").classList.toggle("hidden", m !== "create");
+    if (m === "create") $("#teamName").focus();
+  };
+  $$("#teamSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  setMode(teamMode);
+
   $("#drop").addEventListener("click", () => $("#carFile").click());
   $("#carFile").addEventListener("change", async (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -265,9 +299,20 @@ function driverForm(existing) {
   $("#roleForm").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!photo && !existing?.car_photo) return ($("#roleError").textContent = "Add a picture or screenshot of your car.");
-    const car = new FormData(e.target).get("car").trim();
+    const fd = new FormData(e.target);
+    const car = fd.get("car").trim();
+    let team = { mode: "solo" };
+    if (teamMode === "join") {
+      const id = fd.get("teamId");
+      if (!id) return ($("#roleError").textContent = "Pick a team to join, or choose Drive solo.");
+      team = { mode: "join", id };
+    } else if (teamMode === "create") {
+      const name = $("#teamName").value.trim();
+      if (name.length < 2) return ($("#roleError").textContent = "Enter a name for your team.");
+      team = { mode: "create", name };
+    }
     submitReg(e.target.querySelector("button[type=submit]"), $("#roleError"),
-      { role: "driver", car, photo: photo || undefined }, existing ? "Registration updated" : "Car registered");
+      { role: "driver", car, team, photo: photo || undefined }, existing ? "Registration updated" : "Car registered");
   });
 }
 
@@ -310,7 +355,7 @@ async function renderLeaderboard() {
       <div class="info">
         <span class="place">P${i + 1}</span>
         <div class="avatar">${avatarImg(d)}</div>
-        <div><strong>@${esc(d.roblox)}</strong><small>${esc(d.car)}</small></div>
+        <div><strong>@${esc(d.roblox)}</strong><small>${esc(d.car)}${d.team ? " · " + esc(d.team) : ""}</small></div>
         <span class="et">${fmtET(d.et)}</span>
       </div>
     </div>`).join("");
@@ -320,6 +365,7 @@ async function renderLeaderboard() {
       <td class="rank">${i + 1}</td>
       <td><div class="who"><div class="avatar">${avatarImg(d)}</div>
         <div><strong>@${esc(d.roblox)}</strong><span class="num">#${String(d.number).padStart(2, "0")}</span><small>${esc(d.name)}</small></div></div></td>
+      <td>${d.team ? `<span class="team-pill">${esc(d.team)}</span>` : '<span class="muted">Solo</span>'}</td>
       <td><div class="carcell">${d.car_photo ? `<img src="${esc(d.car_photo)}" alt="">` : ""}<span>${esc(d.car)}</span></div></td>
       <td class="et">${fmtET(d.et)}</td>
       <td>${d.wins || 0}</td>
@@ -346,6 +392,11 @@ async function loadAdmin() {
     $("#aMarshals").textContent = r.stats.marshal;
     $("#aSpectators").textContent = r.stats.spectator;
     $("#aNone").textContent = none;
+    $("#aTeams").textContent = r.teams.length;
+    ADMIN.teams = r.teams;
+    $("#adminTeams").innerHTML = r.teams.length ? r.teams.map((t) =>
+      `<span class="team-pill big">${esc(t.name)} <b>${t.members}</b><button class="team-del" data-team="${t.id}" title="Delete team">${icon("x")}</button></span>`).join("")
+      : '<span class="muted">No teams yet.</span>';
     renderAdmin();
   } catch (err) { toast(err.message); }
 }
@@ -356,7 +407,7 @@ function renderAdmin() {
     const role = p.registration?.role || "none";
     if (ADMIN.filter !== "all" && role !== ADMIN.filter) return false;
     if (!q) return true;
-    return [p.name, p.username, p.phone, p.roblox, p.registration?.car].some((v) => String(v || "").toLowerCase().includes(q));
+    return [p.name, p.username, p.phone, p.roblox, p.registration?.car, p.registration?.team_name].some((v) => String(v || "").toLowerCase().includes(q));
   });
   $("#adminEmpty").classList.toggle("hidden", rows.length > 0);
   $("#adminBody").innerHTML = rows.map((p) => {
@@ -367,6 +418,7 @@ function renderAdmin() {
         <div><strong>${esc(p.name)}</strong><small>@${esc(p.roblox)} · ${esc(p.username)}</small></div></div></td>
       <td><a class="phone" href="tel:${esc(p.phone)}">${esc(p.phone)}</a></td>
       <td>${r ? `<span class="role-pill">${icon(ROLE[r.role].icon)}${ROLE[r.role].label}${r.number ? " #" + String(r.number).padStart(2, "0") : ""}</span>` : '<span class="muted">—</span>'}</td>
+      <td>${isDriver ? (r.team_name ? `<span class="team-pill">${esc(r.team_name)}</span>` : '<span class="muted">Solo</span>') : '<span class="muted">—</span>'}</td>
       <td>${isDriver ? `<div class="carcell">${r.car_photo ? `<a href="${esc(r.car_photo)}" target="_blank" rel="noopener"><img src="${esc(r.car_photo)}" alt=""></a>` : ""}<span>${esc(r.car)}</span></div>` : '<span class="muted">—</span>'}</td>
       <td>${isDriver ? `<input class="et-input" type="number" step="0.001" min="0" placeholder="0.000" value="${r.et ?? ""}">` : '<span class="muted">—</span>'}</td>
       <td>${isDriver ? `<div class="stepper"><button class="win-minus" title="Remove a win">${icon("minus")}</button><b>${r.wins || 0}</b><button class="win-plus" title="Add a win">${icon("plus")}</button></div>` : '<span class="muted">—</span>'}</td>
@@ -410,11 +462,19 @@ $("#adminBody").addEventListener("click", async (e) => {
   } catch (err) { toast(err.message); }
 });
 
+$("#adminTeams").addEventListener("click", async (e) => {
+  const b = e.target.closest(".team-del"); if (!b) return;
+  const t = ADMIN.teams.find((x) => x.id === b.dataset.team);
+  if (!confirm(`Delete team "${t?.name}"? Its drivers become solo.`)) return;
+  try { await api("admin_delete_team", { team_id: b.dataset.team }); toast("Team deleted"); loadAdmin(); }
+  catch (err) { toast(err.message); }
+});
+
 $("#adminExport").addEventListener("click", () => {
-  const head = ["Name", "Username", "Phone", "Roblox", "Role", "Number", "Car", "Car photo", "Best time", "Wins", "Signed up"];
+  const head = ["Name", "Username", "Phone", "Roblox", "Role", "Number", "Team", "Car", "Car photo", "Best time", "Wins", "Signed up"];
   const lines = ADMIN.people.map((p) => {
     const r = p.registration || {};
-    return [p.name, p.username, p.phone, p.roblox, r.role || "", r.number || "", r.car || "", r.car_photo || "", r.et ?? "", r.wins ?? "", p.created_at]
+    return [p.name, p.username, p.phone, p.roblox, r.role || "", r.number || "", r.role === "driver" ? r.team_name || "Solo" : "", r.car || "", r.car_photo || "", r.et ?? "", r.wins ?? "", p.created_at]
       .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",");
   });
   const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
