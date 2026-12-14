@@ -254,10 +254,11 @@ function driverForm(existing) {
       <label>Car (in Roblox)
         <input name="car" required maxlength="40" placeholder="e.g. McLaren P1" value="${esc(existing?.car || "")}">
       </label>
-      <label>Car photo
-        <div class="drop" id="drop">${dropInner()}</div>
-        <input type="file" id="carFile" accept="image/*" hidden>
-      </label>
+      <div class="field">
+        <span class="field-label">Car photo</span>
+        <label class="drop" id="drop" for="carFile">${dropInner()}</label>
+        <input type="file" id="carFile" accept="image/*" class="visually-hidden">
+      </div>
       <div class="team-block">
         <span class="team-title">Team</span>
         <div class="seg" id="teamSeg">
@@ -288,13 +289,23 @@ function driverForm(existing) {
   $$("#teamSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   setMode(teamMode);
 
-  $("#drop").addEventListener("click", () => $("#carFile").click());
   $("#carFile").addEventListener("change", async (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    if (!file.type.startsWith("image/")) return ($("#roleError").textContent = "Please choose an image file.");
-    try { photo = await shrinkImage(file, 1280, 0.82); } catch { return ($("#roleError").textContent = "Couldn't read that image."); }
+    const file = e.target.files && e.target.files[0];
+    e.target.value = ""; // lets the same photo be picked again
+    if (!file) return;
+    const err = $("#roleError");
+    err.textContent = "";
+    $("#drop").innerHTML = `<div class="spinner small"></div><span>Loading photo…</span>`;
+    try {
+      photo = await shrinkImage(file, 1280, 0.82);
+    } catch {
+      // phone couldn't convert it (e.g. some HEIC photos): send the original if it's a normal image
+      if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size < 2.5 * 1024 * 1024) {
+        photo = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(file); });
+      }
+      if (!photo) { $("#drop").innerHTML = dropInner(); err.textContent = "That photo format didn't work. Take a screenshot of it and upload the screenshot."; return; }
+    }
     $("#drop").innerHTML = dropInner();
-    $("#roleError").textContent = "";
   });
   $("#roleForm").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -318,17 +329,26 @@ function driverForm(existing) {
 
 function shrinkImage(file, max, q) {
   return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const s = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(img.src);
-      res(c.toDataURL("image/jpeg", q));
+      try {
+        const w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h) throw new Error("empty");
+        const s = Math.min(1, max / Math.max(w, h));
+        const c = document.createElement("canvas");
+        c.width = Math.round(w * s); c.height = Math.round(h * s);
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const out = c.toDataURL("image/jpeg", q);
+        if (!out.startsWith("data:image/jpeg")) throw new Error("encode");
+        res(out);
+      } catch (e) { rej(e); }
+      finally { URL.revokeObjectURL(url); }
     };
-    img.onerror = rej;
-    img.src = URL.createObjectURL(file);
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("decode")); };
+    img.src = url;
   });
 }
 

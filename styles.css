@@ -252,3 +252,10 @@ table.lb{width:100%;border-collapse:collapse;font-size:14px}
 .admin-teams{margin-bottom:16px}
 .admin-stats{grid-template-columns:repeat(6,1fr)}
 @media (max-width:800px){.admin-stats{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- photo field ---------- */
+.field{display:flex;flex-direction:column;gap:7px}
+.field-label{font-size:13px;color:var(--muted);font-weight:600}
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;opacity:0}
+label.drop{flex-direction:column;-webkit-tap-highlight-color:transparent}
+.spinner.small{width:22px;height:22px;border-width:2px}
