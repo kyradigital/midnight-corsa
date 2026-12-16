@@ -259,3 +259,47 @@ table.lb{width:100%;border-collapse:collapse;font-size:14px}
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;opacity:0}
 label.drop{flex-direction:column;-webkit-tap-highlight-color:transparent}
 .spinner.small{width:22px;height:22px;border-width:2px}
+
+/* ---------- races ---------- */
+.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-left:7px;vertical-align:middle}
+.live-dot.on{background:var(--accent);animation:livedot 1.6s infinite}
+@keyframes livedot{50%{opacity:.3}}
+#racesBody section,#adminRacesBody section{margin-bottom:32px}
+.sec{font-size:22px;margin-bottom:12px}.sec .muted{font:500 13px Inter,sans-serif;margin-left:8px}
+.sec-sub{font-size:13px;margin:-6px 0 14px}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.group h3{padding:16px 16px 4px;font-size:18px}
+.group tr.through .rank{color:var(--accent)}
+.group tr.through td:first-child{box-shadow:inset 3px 0 var(--accent)}
+.race-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.race{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;display:flex;flex-direction:column;gap:6px}
+.race.next{border-color:var(--accent)}
+.race.fresh{animation:fresh 2.5s ease-out}
+@keyframes fresh{0%{background:rgba(185,203,230,.35)}100%{background:var(--panel)}}
+.race-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.race-top b{color:var(--accent)}
+.racer{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 10px;border-radius:8px;background:var(--panel2);border:1px solid transparent;text-align:left}
+button.racer:hover,button.racer:focus-visible{border-color:var(--accent);outline:none}
+.racer .avatar,.draft-row .avatar{width:36px;height:36px}
+.racer-text{flex:1;min-width:0}
+.racer-text strong,.racer-text small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.racer-text small{font-size:12px;color:var(--muted)}
+.racer em{font-style:normal;font-weight:700;font-size:12px}
+.racer em.pick{border:1px solid var(--line);border-radius:6px;padding:5px 9px;color:var(--accent)}
+.racer.won{background:var(--accent);color:var(--accent-ink)}.racer.won small{color:inherit;opacity:.7}
+.racer.lost{opacity:.45}
+.racer.you{border-color:var(--accent)}
+.racer.empty-slot{color:var(--muted);font-size:13px}
+.spot{max-width:520px}.spot .racer{min-height:68px}.spot .avatar{width:48px;height:48px}.spot strong{font-size:17px}
+.bracket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.bracket .col{display:flex;flex-direction:column;gap:14px}.bracket .label{margin:0}
+.champion{display:flex;align-items:center;gap:20px;margin-bottom:32px;border-color:var(--accent)}
+.champion img{width:220px;max-width:40%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.champion h2{font-size:30px;overflow-wrap:anywhere}.champion .label{margin-bottom:4px;color:var(--accent)}
+.race-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;font-size:14px}
+.race-tools div{display:flex;gap:8px;flex-wrap:wrap}
+.saving{opacity:.6;pointer-events:none}
+.draft-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+#adminRacesBody .empty .btn{margin-top:16px}
+@media (max-width:800px){.groups,.bracket{grid-template-columns:minmax(0,1fr)}.group .lb td,.group .lb th{padding:10px 8px}}
+@media (max-width:640px){.topbar{flex-wrap:wrap}.nav-btn{padding:8px 7px;font-size:13px}.draft-row{flex-wrap:wrap}}

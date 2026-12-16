@@ -133,11 +133,12 @@ function welcomeModal(a) {
 }
 
 /* ---------------- navigation ---------------- */
-$$(".nav-btn").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+$$(".nav-btn[data-view]").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
 function showView(v) {
-  $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
+  $$(".nav-btn[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
   $("#view-home").classList.toggle("hidden", v !== "home");
   $("#view-leaderboard").classList.toggle("hidden", v !== "leaderboard");
+  $("#view-races").classList.toggle("hidden", v !== "races");
   if (v === "leaderboard") renderLeaderboard();
   if (v === "home") renderHome();
   window.scrollTo(0, 0);

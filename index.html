@@ -6,7 +6,7 @@
 <title>Midnight Corsa 2.0 — Roblox Car Meets Kenya</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,700;0,800;1,700;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -54,6 +54,7 @@
     <div class="logo"><div class="logo-mark"></div><span>Roblox Car Meets</span></div>
     <nav>
       <button class="nav-btn active" data-view="home">Event</button>
+      <button class="nav-btn" data-view="races">Races<i class="live-dot"></i></button>
       <button class="nav-btn" data-view="leaderboard">Leaderboard</button>
     </nav>
     <div class="me">
@@ -126,6 +127,11 @@
   </main>
 
   <!-- LEADERBOARD -->
+  <main id="view-races" class="view hidden">
+    <div class="lb-head"><div><h2>Races</h2><p>Results update live</p></div></div>
+    <div id="racesBody"></div>
+  </main>
+
   <main id="view-leaderboard" class="view hidden">
     <div class="lb-head">
       <div>
@@ -148,13 +154,22 @@
 <section id="admin" class="hidden">
   <header class="topbar">
     <div class="logo"><div class="logo-mark"></div><span>Admin · Midnight Corsa 2.0</span></div>
+    <nav>
+      <button class="nav-btn active" data-admin-tab="people">People</button>
+      <button class="nav-btn" data-admin-tab="races">Races<i class="live-dot"></i></button>
+    </nav>
     <div class="me">
       <button id="adminRefresh" class="btn ghost sm"><svg class="icon"><use href="#i-refresh"/></svg><span>Refresh</span></button>
       <button id="adminExport" class="btn ghost sm"><svg class="icon"><use href="#i-download"/></svg><span>Export CSV</span></button>
       <button class="icon-btn logout" title="Log out"><svg class="icon"><use href="#i-logout"/></svg></button>
     </div>
   </header>
-  <main class="view wide">
+  <main id="admin-races" class="view wide hidden">
+    <div class="lb-head"><div><h2>Races</h2><p>Every result shows on players&#39; screens straight away</p></div></div>
+    <div id="adminRaceTools" class="race-tools"></div>
+    <div id="adminRacesBody"></div>
+  </main>
+  <main id="admin-people" class="view wide">
     <div class="admin-stats">
       <div class="card"><span>Accounts</span><b id="aAccounts">0</b></div>
       <div class="card"><span>Drivers</span><b id="aDrivers">0</b></div>
@@ -214,6 +229,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 </svg>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
+<script src="races.js?v=5"></script>
 </body>
 </html>
